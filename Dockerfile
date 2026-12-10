@@ -62,6 +62,9 @@ RUN apk add --update curl
 
 # Upload source maps to Grafana Faro (if credentials provided)
 # Uses git commit SHA or package version as bundle ID
+# The filter step rewrites mappings to application sources only and strips
+# sourceMappingURL directives; faro-cli deletes the uploaded .map files on
+# success, so the runner image never serves standalone source maps.
 RUN if [ -n "$FARO_API_KEY" ] && [ -n "$FARO_APP_ID" ] && [ -n "$FARO_STACK_ID" ]; then \
       echo "Uploading source maps to Grafana Faro..." && \
       yarn faro:sourcemaps \
@@ -72,6 +75,8 @@ RUN if [ -n "$FARO_API_KEY" ] && [ -n "$FARO_APP_ID" ] && [ -n "$FARO_STACK_ID" 
         -b "${NEXT_PUBLIC_O11Y_FE_SERVICE_VERSION:-1.0.0}"; \
     else \
       echo "Skipping source map upload (FARO_API_KEY, FARO_APP_ID, or FARO_STACK_ID not set)"; \
+      echo "Sanitizing delivery: filtering maps and removing standalone .map files"; \
+      yarn faro:filter-sourcemaps --clean; \
     fi
 
 # Stage 3: Production image (using Alpine for smaller size)
